@@ -1,0 +1,46 @@
+<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>קבלה</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{font-family:-apple-system,sans-serif;margin:0;padding:24px;text-align:center;
+  background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#111)}
+label{display:block;margin:48px auto 18px;padding:30px;border-radius:18px;font-size:24px;max-width:320px;
+  background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
+#msg{font-size:18px;min-height:2em}input{display:none}
+</style></head><body>
+<label for="cam">📸 צלם קבלה</label>
+<input id="cam" type="file" accept="image/*" capture="environment">
+<div id="msg"></div>
+<script>
+// דף המצלמה של בוט הכספים. שולח את הצילום לבוט (Apps Script) יחד עם initData של טלגרם, והבוט בודק את החתימה.
+var API = 'https://script.google.com/macros/s/AKfycbzk9OcWOSUY_Mrj4wekUkkpQ88zYT667EWMCVvZbCm78p30q0A3OJu-BFr3amFrpJIM/exec';
+var tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+function say(t) { document.getElementById('msg').textContent = t; }
+if (!tg || !tg.initData) say('צריך לפתוח את הדף מהכפתור בטלגרם.');
+document.getElementById('cam').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  if (!f) return;
+  say('מכין…');
+  var img = new Image();
+  img.onload = function () {
+    var k = Math.min(1, 2000 / Math.max(img.width, img.height));
+    var c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    say('שולח לבוט…');
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ cam: 1, initData: tg ? tg.initData : '', img: c.toDataURL('image/jpeg', 0.85) }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'שגיאה');
+        say('✅ נשלח לבוט');
+        setTimeout(function () { tg && tg.close(); }, 800);
+      })
+      .catch(function (e) { say('⚠️ ' + (e.message || e)); });
+  };
+  img.onerror = function () { say('⚠️ לא הצלחתי לקרוא את הצילום'); };
+  img.src = URL.createObjectURL(f);
+});
+</script></body></html>
