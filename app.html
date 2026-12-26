@@ -50,6 +50,7 @@ textarea{min-height:160px;resize:vertical;display:block}
 .row button{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 8px;overflow-wrap:anywhere}
 .mine{background:color-mix(in srgb,var(--main) 14%,var(--card))}
 .reply textarea{min-height:52px;margin-bottom:8px}
+.msg img{display:block;width:100%;margin-top:12px;border-radius:10px;background:#fff}
 .wait{color:var(--hint);padding:8px 4px}
 .err{color:var(--bad);margin:12px 0 0}
 .back{border:0;background:none;color:var(--main);padding:8px 0;min-height:44px}
@@ -108,6 +109,7 @@ const MORE = [
   ['🏦', 'העלאה לפנסיה', pensionForm],
   ['📱', 'מנויים', () => talk('subs', 'מנויים')],
   ['🧠', 'תובנות ותקציב', () => talk('advisor', 'תובנות ותקציב', 'עובר על שלושת החודשים האחרונים. זה לוקח בערך דקה…')],
+  ['🔎', 'חיפוש קבלה', findForm],
   ['📤', 'קבלות לרו"ח', () => talk('receipts', 'קבלות לרו"ח'), h => h.receiptAsks],
   ['📄', 'פירוטי אשראי ובנק', statementForm],
   ['💬', 'לכתוב לטרוור', () => talk('', 'לכתוב לטרוור')],
@@ -178,8 +180,8 @@ function thread() {
 
   function fill(card, m) {
     const text = m.text || (card.querySelector('p') || {}).textContent || '';
-    card.replaceChildren(el('p', { textContent: text }), ...(m.buttons || []).map(r => el('div', { className: 'row' }, r.map(b =>
-      el('button', { textContent: b.text, onclick: () => b.url ? (tg && tg.openLink ? tg.openLink(b.url) : window.open(b.url)) : run('press', { data: b.data, text: text }, card) })))));
+    card.replaceChildren(el('p', { textContent: text }), ...(m.image ? [el('img', { src: m.image, alt: 'הקבלה', onload: () => card.scrollIntoView({ block: 'start' }) })] : []), ...(m.buttons || []).map(r => el('div', { className: 'row' }, r.map(b =>
+      el('button', { textContent: b.text, onclick: () => b.url ? (tg && tg.openLink ? tg.openLink(b.url) : window.open(b.url)) : run('press', { data: b.data, text: text }, /^rget\|/.test(b.data) ? null : card) })))));
     return card;
   }
 
@@ -335,6 +337,27 @@ async function filePayload(input, kind) {
 function receiptForm() {
   const file = el('input', { type: 'file', accept: 'image/*,application/pdf' });
   form('קבלה', 'file', 'שלח קבלה', [field('צילום או PDF', file)], () => filePayload(file, 'receipt'));
+}
+
+// כל חיפוש מחליף את התוצאות הקודמות; פתיחת קבלה משאירה את הרשימה, כדי שאפשר יהיה לפתוח עוד אחת
+function findForm() {
+  const what = el('input', { type: 'search', autocomplete: 'off', maxLength: 100, enterKeyHint: 'search', placeholder: 'למשל: סופר פארם נובמבר' });
+  const go = el('button', { className: 'primary', type: 'submit', textContent: 'חפש' });
+  const results = el('div');
+  const f = el('form', { className: 'card', noValidate: true }, field('שם עסק, סכום, תאריך או חודש', what), go);
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const text = what.value.trim();
+    if (!text || go.disabled) return what.focus();
+    const t = thread();
+    t.box.hidden = true;
+    results.replaceChildren(t.node);
+    what.blur(); go.disabled = true;
+    await t.run('find', { text: text }, null, 'מחפש…');
+    go.disabled = false;
+  };
+  open('חיפוש קבלה', f, results);
+  what.focus();
 }
 
 function statementForm() {
